@@ -1178,6 +1178,102 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
                (q2(I,j-1) * (vh(i,J-1,k) + vh(i+1,J-1,k)))) * G%IdxCu(I,j)
           enddo ; enddo
         endif
+      elseif (CS%Coriolis_Scheme == SADOURNY75_ENSTRO) then
+        if (associated(AD%rv_x_u)) then
+          do J=Jsq,Jeq ; do i=is,ie
+            AD%rv_x_u(i,J,k) = -0.125 * (G%IdyCv(i,J) * (q2(I-1,J) + q2(I,J))) * &
+                         ((uh(I-1,j,k) + uh(I-1,j+1,k)) + (uh(I,j,k) + uh(I,j+1,k)))
+          enddo ; enddo
+        endif
+
+        if (associated(AD%rv_x_v)) then
+          do j=js,je ; do I=Isq,Ieq
+            AD%rv_x_v(I,j,k) = 0.125 * (G%IdxCu(I,j) * (q2(I,J) + q2(I,J-1))) * &
+                     ((vh(i+1,J,k) + vh(i,J,k)) + (vh(i,J-1,k) + vh(i+1,J-1,k)))
+          enddo ; enddo
+        endif
+      elseif (CS%Coriolis_Scheme == wenovi7th_PV_ENSTRO) then
+        if (associated(AD%rv_x_u)) then
+          do J=Jsq,Jeq ; do i=is,ie
+            u_v = 0.25*G%IdyCv(i,J)*((uh(I-1,j,k) + uh(I-1,j+1,k)) + (uh(I,j,k) + uh(I,j+1,k)))
+
+            third_order = (G%mask2dCv(i-2,J) * G%mask2dCv(i-1,J) * G%mask2dCv(i,J) * G%mask2dCv(i+1,J) * &
+                           G%mask2dCv(i+2,J))
+            fifth_order   = third_order * G%mask2dCv(i-3,J) * G%mask2dCv(i+3,J)
+            seventh_order = fifth_order * G%mask2dCv(i-4,J) * G%mask2dCv(i+4,J)
+
+            if (seventh_order == 1) then
+              v_q8(:) = (v(i-4:i+3,J,k) + v(i-3:i+4,J,k)) * 0.5
+              call weno_seven_h_weight_reconstruction(rel_vort(I-4:I+3,J), &
+                                             h_q(I-4:I+3,J), &
+                                             v_q8, &
+                                             GV%H_subroundoff, u_v, q_v, CS%weno_velocity_smooth)
+              AD%rv_x_u(i,J,k) = - (q_v * u_v)
+            elseif (fifth_order == 1) then
+              v_q6(:) = (v(i-3:i+2,J,k) + v(i-2:i+3,J,k)) * 0.5
+              call weno_five_h_weight_reconstruction(rel_vort(I-3:I+2,J), &
+                                            h_q(I-3:I+2,J), &
+                                            v_q6, &
+                                            GV%H_subroundoff, u_v, q_v, CS%weno_velocity_smooth)
+              AD%rv_x_u(i,J,k) = - (q_v * u_v)
+            elseif (third_order == 1) then
+              v_q4(:) = (v(i-2:i+1,J,k) + v(i-1:i+2,J,k)) * 0.5
+              call weno_three_h_weight_reconstruction(rel_vort(I-2:I+1,J), &
+                                             h_q(I-2:I+1,J), &
+                                             v_q4, &
+                                             GV%H_subroundoff, u_v, q_v, CS%weno_velocity_smooth)
+              AD%rv_x_u(i,J,k) = - (q_v * u_v)
+            else
+              if (u_v>0.) then
+                q_v = q2(I-1,J)
+              else
+                q_v = q2(I,J)
+              endif
+              AD%rv_x_u(i,J,k) = - (q_v * u_v)
+            endif
+          enddo ; enddo
+        endif
+
+        if (associated(AD%rv_x_v)) then
+          do j=js,je ; do I=Isq,Ieq
+            v_u = 0.25*G%IdxCu(I,j)*((vh(i+1,J,k) + vh(i,J,k)) + (vh(i,J-1,k) + vh(i+1,J-1,k)))
+
+            third_order = (G%mask2dCu(I,j-2) * G%mask2dCu(I,j-1) * G%mask2dCu(I,j) * &
+                           G%mask2dCu(I,j+1) * G%mask2dCu(I,j+2))
+            fifth_order   = third_order * G%mask2dCu(I,j-3) * G%mask2dCu(I,j+3)
+            seventh_order = fifth_order * G%mask2dCu(I,j-4) * G%mask2dCu(I,j+4)
+
+            if (seventh_order == 1) then
+              u_q8(:) = (u(I,j-4:j+3,k) + u(I,j-3:j+4,k)) * 0.5
+              call weno_seven_h_weight_reconstruction(rel_vort(I,J-4:J+3), &
+                                             h_q(I,J-4:J+3), &
+                                             u_q8, &
+                                             GV%H_subroundoff, v_u, q_u, CS%weno_velocity_smooth)
+              AD%rv_x_v(I,j,k) = q_u * v_u
+            elseif (fifth_order == 1) then
+              u_q6(:) = (u(I,j-3:j+2,k) + u(I,j-2:j+3,k)) * 0.5
+              call weno_five_h_weight_reconstruction(rel_vort(I,J-3:J+2), &
+                                            h_q(I,J-3:J+2), &
+                                            u_q6, &
+                                            GV%H_subroundoff, v_u, q_u, CS%weno_velocity_smooth)
+              AD%rv_x_v(I,j,k) = q_u * v_u
+            elseif (third_order == 1) then
+              u_q4(:) = (u(I,j-2:j+1,k) + u(I,j-1:j+2,k)) * 0.5
+              call weno_three_h_weight_reconstruction(rel_vort(I,J-2:J+1), &
+                                             h_q(I,J-2:J+1), &
+                                             u_q4, &
+                                             GV%H_subroundoff, v_u, q_u, CS%weno_velocity_smooth)
+              AD%rv_x_v(I,j,k) = q_u * v_u
+            else
+              if (v_u>0.) then
+                q_u = q2(I,J-1)
+              else
+                q_u = q2(I,J)
+              endif
+              AD%rv_x_v(I,j,k) = q_u * v_u
+            endif
+          enddo ; enddo
+        endif
       else
         if (associated(AD%rv_x_u)) then
           do J=Jsq,Jeq ; do i=is,ie
