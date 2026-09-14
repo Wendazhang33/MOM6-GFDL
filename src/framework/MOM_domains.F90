@@ -108,7 +108,6 @@ subroutine MOM_domains_init(MOM_dom, param_file, symmetric, static_memory, &
   ! Local variables
   integer, dimension(2) :: layout    ! The number of logical processors in the i- and j- directions
   integer, dimension(2) :: auto_layout ! The layout determined by the auto masking routine
-  integer, dimension(2) :: layout_unmasked ! A temporary layout for unmasked domain
   integer, dimension(2) :: io_layout ! The layout of logical processors for input and output
   !$ integer :: ocean_nthreads       ! Number of openMP threads
   !$ logical :: ocean_omp_hyper_thread ! If true use openMP hyper-threads
@@ -445,13 +444,12 @@ subroutine MOM_domains_init(MOM_dom, param_file, symmetric, static_memory, &
                    "to be the same as the layout.", defaults=(/1, 1/), layoutParam=.true.)
   endif
 
-  ! Create an unmasked domain if requested. This is used for writing out unmasked ocean geometry.
-  if (present(MOM_dom_unmasked) .and. mask_table_exists) then
-    call MOM_define_layout(n_global, PEs_used, layout_unmasked)
-    call create_MOM_domain(MOM_dom_unmasked, n_global, n_halo, reentrant, tripolar_N, layout_unmasked, &
-                           domain_name=domain_name, symmetric=symmetric, thin_halos=thin_halos, &
-                           nonblocking=nonblocking)
-  endif
+  ! Do not create an unmasked helper domain here (CM4X / pre-f4121ca behavior).
+  ! Building MOM_dom_unmasked via MOM_define_layout(PEs_used) can fatal on tripolar
+  ! grids when PEs_used has an odd x-factor (e.g. mask_table.3997.90x140 -> 8603 -> 7x1229).
+  ! MOM.F90 still accepts MOM_dom_unmasked; if it remains null, geometry is written
+  ! from the masked domain (as CM4X does).
+  if (present(MOM_dom_unmasked)) MOM_dom_unmasked => null()
 
   call create_MOM_domain(MOM_dom, n_global, n_halo, reentrant, tripolar_N, layout, &
                          io_layout=io_layout, domain_name=domain_name, mask_table=mask_table, &
