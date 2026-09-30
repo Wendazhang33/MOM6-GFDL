@@ -804,13 +804,9 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
                                          u_q4, &
                                          GV%H_subroundoff, v_u, q_u, CS%weno_velocity_smooth)
           CAu(I,j,k) = (q_u * v_u)
-        else ! Upwind first order
-          if (v_u>0.) then
-              q_u = q(I,J-1)
-          else
-              q_u = q(I,J)
-          endif
-          CAu(I,j,k) = (q_u * v_u)
+        else ! SADOURNY75_ENSTRO
+          CAu(I,j,k) = 0.125 * (G%IdxCu(I,j) * (q(I,J) + q(I,J-1))) * &
+                     ((vh(i+1,J,k) + vh(i,J,k)) + (vh(i,J-1,k) + vh(i+1,J-1,k)))
 
         endif
       enddo ; enddo
@@ -840,13 +836,9 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
                                          GV%H_subroundoff, v_u, q_u, CS%weno_velocity_smooth)
           CAu(I,j,k) = (q_u * v_u)
 
-        else ! Upwind first order
-          if (v_u>0.) then
-              q_u = q(I,J-1)
-          else
-              q_u = q(I,J)
-          endif
-          CAu(I,j,k) = (q_u * v_u)
+        else ! SADOURNY75_ENSTRO
+          CAu(I,j,k) = 0.125 * (G%IdxCu(I,j) * (q(I,J) + q(I,J-1))) * &
+                     ((vh(i+1,J,k) + vh(i,J,k)) + (vh(i,J-1,k) + vh(i+1,J-1,k)))
         endif
       enddo ; enddo
     elseif (CS%Coriolis_Scheme == wenovi3rd_PV_ENSTRO) then
@@ -865,13 +857,9 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
                                          GV%H_subroundoff, v_u, q_u, CS%weno_velocity_smooth)
           CAu(I,j,k) = (q_u * v_u)
 
-        else ! Upwind first order
-          if (v_u>0.) then
-              q_u = q(I,J-1)
-          else
-              q_u = q(I,J)
-          endif
-          CAu(I,j,k) = (q_u * v_u)
+        else ! SADOURNY75_ENSTRO
+          CAu(I,j,k) = 0.125 * (G%IdxCu(I,j) * (q(I,J) + q(I,J-1))) * &
+                     ((vh(i+1,J,k) + vh(i,J,k)) + (vh(i,J-1,k) + vh(i+1,J-1,k)))
         endif
       enddo ; enddo
     endif
@@ -1040,13 +1028,9 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
                                                  v_q4, &
                                                  GV%H_subroundoff, u_v, q_v, CS%weno_velocity_smooth)
           CAv(i,J,k) = - (q_v * u_v)
-        else ! Upwind first order!
-          if (u_v>0.) then
-              q_v = q(I-1,J)
-          else
-              q_v = q(I,J)
-          endif
-          CAv(i,J,k) = - (q_v * u_v)
+        else ! SADOURNY75_ENSTRO
+          CAv(i,J,k) = -0.125 * (G%IdyCv(i,J) * (q(I-1,J) + q(I,J))) * &
+                     ((uh(I-1,j,k) + uh(I-1,j+1,k)) + (uh(I,j,k) + uh(I,j+1,k)))
         endif
 
       enddo ; enddo
@@ -1079,12 +1063,8 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
           CAv(i,J,k) = - (q_v * u_v)
 
         else
-          if (u_v>0.) then
-              q_v = q(I-1,J)
-          else
-              q_v = q(I,J)
-          endif
-          CAv(i,J,k) = - (q_v * u_v)
+          CAv(i,J,k) = -0.125 * (G%IdyCv(i,J) * (q(I-1,J) + q(I,J))) * &
+                     ((uh(I-1,j,k) + uh(I-1,j+1,k)) + (uh(I,j,k) + uh(I,j+1,k)))
         endif
 
       enddo ; enddo
@@ -1107,12 +1087,8 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
           CAv(i,J,k) = - (q_v * u_v)
 
         else
-          if (u_v>0.) then
-              q_v = q(I-1,J)
-          else
-              q_v = q(I,J)
-          endif
-          CAv(i,J,k) = - (q_v * u_v)
+          CAv(i,J,k) = -0.125 * (G%IdyCv(i,J) * (q(I-1,J) + q(I,J))) * &
+                     ((uh(I-1,j,k) + uh(I-1,j+1,k)) + (uh(I,j,k) + uh(I,j+1,k)))
         endif
 
       enddo ; enddo
@@ -1224,11 +1200,7 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
                                              GV%H_subroundoff, u_v, q_v, CS%weno_velocity_smooth)
               AD%rv_x_u(i,J,k) = - (q_v * u_v)
             else
-              if (u_v>0.) then
-                q_v = q2(I-1,J)
-              else
-                q_v = q2(I,J)
-              endif
+              q_v = 0.5* (q2(I-1,J) + q2(I,J))
               AD%rv_x_u(i,J,k) = - (q_v * u_v)
             endif
           enddo ; enddo
@@ -1265,11 +1237,7 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
                                              GV%H_subroundoff, v_u, q_u, CS%weno_velocity_smooth)
               AD%rv_x_v(I,j,k) = q_u * v_u
             else
-              if (v_u>0.) then
-                q_u = q2(I,J-1)
-              else
-                q_u = q2(I,J)
-              endif
+              q_u = 0.5*(q2(I,J-1) + q2(I,J))
               AD%rv_x_v(I,j,k) = q_u * v_u
             endif
           enddo ; enddo
