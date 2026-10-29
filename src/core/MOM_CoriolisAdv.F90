@@ -574,7 +574,10 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
     ! vorticities which form the Arakawa and Hsu vorticity advection
     ! scheme.  All are defined at u grid points.
 
-    if (CS%Coriolis_Scheme == ARAKAWA_HSU90) then
+    if ((CS%Coriolis_Scheme == ARAKAWA_HSU90) .or. &
+        (CS%Coriolis_Scheme == wenovi7th_PV_ENSTRO) .or. &
+        (CS%Coriolis_Scheme == wenovi5th_PV_ENSTRO) .or. &
+        (CS%Coriolis_Scheme == wenovi3rd_PV_ENSTRO)) then
       do j=Jsq,Jeq+1
         do I=is-1,Ieq
           a(I,j) = (q(I,J) + (q(I+1,J) + q(I,J-1))) * C1_12
@@ -804,9 +807,9 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
                                          u_q4, &
                                          GV%H_subroundoff, v_u, q_u, CS%weno_velocity_smooth)
           CAu(I,j,k) = (q_u * v_u)
-        else ! SADOURNY75_ENSTRO
-          CAu(I,j,k) = 0.125 * (G%IdxCu(I,j) * (q(I,J) + q(I,J-1))) * &
-                     ((vh(i+1,J,k) + vh(i,J,k)) + (vh(i,J-1,k) + vh(i+1,J-1,k)))
+        else ! ARAKAWA_HSU90 near-coast fallback
+          CAu(I,j,k) = (((a(I,j) * vh(i+1,J,k)) + (c(I,j) * vh(i,J-1,k))) + &
+                        ((b(I,j) * vh(i,J,k)) + (d(I,j) * vh(i+1,J-1,k)))) * G%IdxCu(I,j)
 
         endif
       enddo ; enddo
@@ -836,9 +839,9 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
                                          GV%H_subroundoff, v_u, q_u, CS%weno_velocity_smooth)
           CAu(I,j,k) = (q_u * v_u)
 
-        else ! SADOURNY75_ENSTRO
-          CAu(I,j,k) = 0.125 * (G%IdxCu(I,j) * (q(I,J) + q(I,J-1))) * &
-                     ((vh(i+1,J,k) + vh(i,J,k)) + (vh(i,J-1,k) + vh(i+1,J-1,k)))
+        else ! ARAKAWA_HSU90 near-coast fallback
+          CAu(I,j,k) = (((a(I,j) * vh(i+1,J,k)) + (c(I,j) * vh(i,J-1,k))) + &
+                        ((b(I,j) * vh(i,J,k)) + (d(I,j) * vh(i+1,J-1,k)))) * G%IdxCu(I,j)
         endif
       enddo ; enddo
     elseif (CS%Coriolis_Scheme == wenovi3rd_PV_ENSTRO) then
@@ -857,9 +860,9 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
                                          GV%H_subroundoff, v_u, q_u, CS%weno_velocity_smooth)
           CAu(I,j,k) = (q_u * v_u)
 
-        else ! SADOURNY75_ENSTRO
-          CAu(I,j,k) = 0.125 * (G%IdxCu(I,j) * (q(I,J) + q(I,J-1))) * &
-                     ((vh(i+1,J,k) + vh(i,J,k)) + (vh(i,J-1,k) + vh(i+1,J-1,k)))
+        else ! ARAKAWA_HSU90 near-coast fallback
+          CAu(I,j,k) = (((a(I,j) * vh(i+1,J,k)) + (c(I,j) * vh(i,J-1,k))) + &
+                        ((b(I,j) * vh(i,J,k)) + (d(I,j) * vh(i+1,J-1,k)))) * G%IdxCu(I,j)
         endif
       enddo ; enddo
     endif
@@ -1028,9 +1031,9 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
                                                  v_q4, &
                                                  GV%H_subroundoff, u_v, q_v, CS%weno_velocity_smooth)
           CAv(i,J,k) = - (q_v * u_v)
-        else ! SADOURNY75_ENSTRO
-          CAv(i,J,k) = -0.125 * (G%IdyCv(i,J) * (q(I-1,J) + q(I,J))) * &
-                     ((uh(I-1,j,k) + uh(I-1,j+1,k)) + (uh(I,j,k) + uh(I,j+1,k)))
+        else ! ARAKAWA_HSU90 near-coast fallback
+          CAv(i,J,k) = - (((a(I-1,j) * uh(I-1,j,k)) + (c(I,j+1) * uh(I,j+1,k))) + &
+                          ((b(I,j) * uh(I,j,k)) + (d(I-1,j+1) * uh(I-1,j+1,k)))) * G%IdyCv(i,J)
         endif
 
       enddo ; enddo
@@ -1062,9 +1065,9 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
                                                  GV%H_subroundoff, u_v, q_v, CS%weno_velocity_smooth)
           CAv(i,J,k) = - (q_v * u_v)
 
-        else
-          CAv(i,J,k) = -0.125 * (G%IdyCv(i,J) * (q(I-1,J) + q(I,J))) * &
-                     ((uh(I-1,j,k) + uh(I-1,j+1,k)) + (uh(I,j,k) + uh(I,j+1,k)))
+        else ! ARAKAWA_HSU90 near-coast fallback
+          CAv(i,J,k) = - (((a(I-1,j) * uh(I-1,j,k)) + (c(I,j+1) * uh(I,j+1,k))) + &
+                          ((b(I,j) * uh(I,j,k)) + (d(I-1,j+1) * uh(I-1,j+1,k)))) * G%IdyCv(i,J)
         endif
 
       enddo ; enddo
@@ -1086,9 +1089,9 @@ subroutine CorAdCalc(u, v, h, uh, vh, CAu, CAv, OBC, AD, G, GV, US, CS, pbv, Wav
                                                  GV%H_subroundoff, u_v, q_v, CS%weno_velocity_smooth)
           CAv(i,J,k) = - (q_v * u_v)
 
-        else
-          CAv(i,J,k) = -0.125 * (G%IdyCv(i,J) * (q(I-1,J) + q(I,J))) * &
-                     ((uh(I-1,j,k) + uh(I-1,j+1,k)) + (uh(I,j,k) + uh(I,j+1,k)))
+        else ! ARAKAWA_HSU90 near-coast fallback
+          CAv(i,J,k) = - (((a(I-1,j) * uh(I-1,j,k)) + (c(I,j+1) * uh(I,j+1,k))) + &
+                          ((b(I,j) * uh(I,j,k)) + (d(I-1,j+1) * uh(I-1,j+1,k)))) * G%IdyCv(i,J)
         endif
 
       enddo ; enddo
